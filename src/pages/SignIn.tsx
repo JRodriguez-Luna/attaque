@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router';
 import { Input } from '../components/Input.tsx';
+import { apiFetch } from '../lib/api';
 
 export const SignIn = () => {
   let navigate = useNavigate();
@@ -8,19 +9,10 @@ export const SignIn = () => {
     try {
       const data = Object.fromEntries(formData);
 
-      const response = await fetch('http://localhost:3000/api/auth/sign-in', {
+      const user = await apiFetch<{ token: string }>('/auth/sign-in', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
+        body: data,
       });
-
-      if (!response.ok) {
-        throw new Error(`Response Status: ${response.status}`);
-      }
-
-      const user = await response.json();
       // store the token in localStorage
       localStorage.setItem('token', user.token);
       navigate('/');

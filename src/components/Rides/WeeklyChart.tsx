@@ -2,67 +2,35 @@ import { Chart } from 'chart.js/auto';
 import { useEffect, useRef } from 'react';
 import type { Ride } from '../../types';
 import { startOfWeek, formatDuration } from '../../lib/date';
+import { bucketRidesByWeek, type DayStatus } from '../../lib/week';
 
-type DayStatus = 'ridden' | 'rest' | 'today' | 'upcoming';
+export type { DayBucket, DayStatus } from '../../lib/week';
 
-type DayBucket = {
+export type DayHoverDetail = {
+  day: string;
   status: DayStatus;
   distance: number;
-  rides: Ride[];
+  durationSeconds: number;
+  avgPower: number;
 };
 
+type WeeklyChartProps = {
+  rides: Ride[];
+  onDayHover?: (detail: DayHoverDetail | null) => void;
+};
+
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const REST_STUB = 1;
 const LIME = '#95F98A';
 const REST_COLOR = '#3D2464';
 const UPCOMING_COLOR = 'rgba(61, 36, 100, 0.4)';
 
-// Buckets `rides` into 7 Mon-Sun slots for the week starting `weekStart`,
-// classifying each day against `today`. A day with a ride is always
-// 'ridden', even if that day is today - the 'today' status only applies
-// while today has no ride logged yet.
-const bucketRidesByWeek = (
-  rides: Ride[],
-  weekStart: Date,
-  today: Date = new Date(),
-): DayBucket[] => {
-  const todayStart = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
-
-  const buckets: DayBucket[] = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(weekStart);
-    day.setDate(day.getDate() + i);
-
-    let status: DayStatus = 'rest';
-    if (day.getTime() === todayStart.getTime()) status = 'today';
-    else if (day.getTime() > todayStart.getTime()) status = 'upcoming';
-
-    return { status, distance: 0, rides: [] };  //  Default day
-  });
-
-  for (const ride of rides) {
-    const rd = new Date(ride.ride_date);
-    const rideDay = new Date(rd.getFullYear(), rd.getMonth(), rd.getDate());
-    const offset = Math.round(
-      (rideDay.getTime() - weekStart.getTime()) / 86_400_000,
-    );
-    if (offset < 0 || offset > 6) continue;
-
-    buckets[offset].distance += Number(ride.distance);
-    buckets[offset].rides.push(ride);
-    buckets[offset].status = 'ridden';
-  }
-
-  return buckets;
-};
-
-export const WeeklyChart = ({ rides }: { rides: Ride[] }) => {
+export const WeeklyChart = ({ rides, onDayHover }: WeeklyChartProps) => {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!ref.current) return;
+    const canvas = ref.current;
 
     const buckets = bucketRidesByWeek(rides, startOfWeek());
 
@@ -79,11 +47,11 @@ export const WeeklyChart = ({ rides }: { rides: Ride[] }) => {
     );
     const borderWidth = buckets.map((b) => (b.status === 'today' ? 2 : 0));
 
-    const chart = new Chart(ref.current, {
+    const chart = new Chart(canvas, {
       type: 'bar',
       // Data from user
       data: {
-        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        labels: DAY_LABELS,
         datasets: [
           {
             label: '',
@@ -97,6 +65,40 @@ export const WeeklyChart = ({ rides }: { rides: Ride[] }) => {
       // Modify Chart text and others
       options: {
         indexAxis: 'y',
+        onHover: (_event, elements) => {
+          if (!onDayHover) return;
+          if (elements.length === 0) {
+            onDayHover(null);
+            return;
+          }
+
+          const index = elements[0].index;
+          const bucket = buckets[index];
+          if (!bucket) {
+            onDayHover(null);
+            return;
+          }
+
+          const durationSeconds = bucket.rides.reduce(
+            (sum, r) => sum + (r.duration_seconds ?? 0),
+            0,
+          );
+          const avgPower =
+            bucket.rides.length > 0
+              ? Math.round(
+                  bucket.rides.reduce((sum, r) => sum + (r.avg_power ?? 0), 0) /
+                    bucket.rides.length,
+                )
+              : 0;
+
+          onDayHover({
+            day: DAY_LABELS[index],
+            status: bucket.status,
+            distance: bucket.distance,
+            durationSeconds,
+            avgPower,
+          });
+        },
         plugins: {
           legend: { display: false },
           // Modified Hover box
@@ -117,8 +119,10 @@ export const WeeklyChart = ({ rides }: { rides: Ride[] }) => {
                     0,
                   );
                   const avgPower = Math.round(
-                    bucket.rides.reduce((sum, r) => sum + r.avg_power, 0) /
-                      bucket.rides.length,
+                    bucket.rides.reduce(
+                      (sum, r) => sum + (r.avg_power ?? 0),
+                      0,
+                    ) / bucket.rides.length,
                   );
                   return [
                     `${bucket.distance.toFixed(1)} mi`,
@@ -149,8 +153,15 @@ export const WeeklyChart = ({ rides }: { rides: Ride[] }) => {
         },
       },
     });
-    return () => chart.destroy();
-  }, [rides]);
+
+    const handleMouseLeave = () => onDayHover?.(null);
+    canvas.addEventListener('mouseleave', handleMouseLeave);
+
+    return () => {
+      canvas.removeEventListener('mouseleave', handleMouseLeave);
+      chart.destroy();
+    };
+  }, [rides, onDayHover]);
 
   return (
     // Bar chart / Mon - Sun

@@ -1,25 +1,14 @@
 import type { Ride } from '../../types';
+import { formatDuration, parseDateOnly } from '../../lib/date';
 
 type RideRowProps = {
   ride: Ride;
 };
 
-const getDay = (day: string) => {
-  return new Date(day).getDate();
-};
-
-const getMonth = (month: string) => {
-  return new Date(month).toLocaleDateString('default', { month: 'short' });
-};
-
 export const RideRow = ({ ride }: RideRowProps) => {
-  let hours;
-  let minutes;
-
-  if (ride.duration_seconds) {
-    hours = Math.floor(ride.duration_seconds / 3600);
-    minutes = (ride.duration_seconds % 3600) / 60;
-  }
+  const rideDate = parseDateOnly(ride.ride_date);
+  const day = rideDate.getDate();
+  const month = rideDate.toLocaleDateString('default', { month: 'short' });
 
   return (
     <div className='flex flex-col items-center gap-3 text-lg border-b border-b-border p-2'>
@@ -27,11 +16,9 @@ export const RideRow = ({ ride }: RideRowProps) => {
         {/* Date */}
         <div className='flex flex-col items-center'>
           {/* day */}
-          <span className='font-semibold'>{getDay(ride.ride_date)}</span>
+          <span className='font-semibold'>{day}</span>
           {/* month */}
-          <h5 className='text-sm font-extralight'>
-            {getMonth(ride.ride_date)}
-          </h5>
+          <h5 className='text-sm font-extralight'>{month}</h5>
         </div>
 
         {/* title and Mini Description */}
@@ -39,11 +26,15 @@ export const RideRow = ({ ride }: RideRowProps) => {
           <h5 className='font-semibold'>{ride.title}</h5>
           <span className='flex text-slight-purple font-extralight text-sm gap-5'>
             {/* type */}
-            <span>{ride.ride_type}</span>
+            <span>{ride.ride_type ?? 'Ride'}</span>
             {/* time */}
-            <span>{`${hours}h ${minutes}m`}</span>
+            <span>
+              {ride.duration_seconds != null
+                ? formatDuration(ride.duration_seconds)
+                : '—'}
+            </span>
             {/* avg. speed */}
-            <span>{ride.avg_speed}mph</span>
+            <span>{ride.avg_speed} mph</span>
           </span>
         </div>
       </div>
@@ -58,8 +49,14 @@ export const RideRow = ({ ride }: RideRowProps) => {
 
         {/* Elevation - ft */}
         <p className='font-extralight'>
-          {ride.elevation_gain}
-          <span className='text-slight-purple font-semibold'>ft</span>
+          {ride.elevation_gain != null ? (
+            <>
+              {ride.elevation_gain}
+              <span className='text-slight-purple font-semibold'>ft</span>
+            </>
+          ) : (
+            '—'
+          )}
         </p>
 
         {/* Power - w */}

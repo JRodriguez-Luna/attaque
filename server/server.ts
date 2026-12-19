@@ -8,6 +8,9 @@ import { authMiddleware } from './lib/auth-middleware.ts';
 import { errorMiddleware } from './lib/error-middleware.ts';
 import { ClientError } from './lib/client-error.ts';
 
+// Return date columns as date-only strings (YYYY-MM-DD) instead of timezone-shifted Dates
+pg.types.setTypeParser(1082, (value) => value);
+
 const secret = process.env.TOKEN_SECRET;
 if (!secret) {
   throw new Error('TOKEN_SECRET not found in .env');
@@ -122,14 +125,36 @@ app.post('/api/rides', authMiddleware, async (req, res, next) => {
       ride_date,
     } = req.body;
 
+    const isMissing = (value: unknown) => value == null || value === '';
+    const distanceValue = Number(distance);
+    const avgSpeedValue = Number(avg_speed);
+    const avgPowerValue = Number(avg_power);
+    const durationValue =
+      duration_seconds == null || duration_seconds === ''
+        ? null
+        : Number(duration_seconds);
+    const elevationValue =
+      elevation_gain == null || elevation_gain === ''
+        ? null
+        : Number(elevation_gain);
+
     if (
       !title ||
       !description ||
-      distance == null ||
-      distance < 0 ||
-      !avg_speed ||
-      !avg_power ||
-      !ride_date
+      isMissing(distance) ||
+      !Number.isFinite(distanceValue) ||
+      distanceValue < 0 ||
+      isMissing(avg_speed) ||
+      !Number.isFinite(avgSpeedValue) ||
+      avgSpeedValue < 0 ||
+      isMissing(avg_power) ||
+      !Number.isFinite(avgPowerValue) ||
+      avgPowerValue < 0 ||
+      !ride_date ||
+      (durationValue !== null &&
+        (!Number.isFinite(durationValue) || durationValue < 0)) ||
+      (elevationValue !== null &&
+        (!Number.isFinite(elevationValue) || elevationValue < 0))
     ) {
       throw new ClientError(400, 'Invalid or missing entry');
     }
@@ -140,29 +165,26 @@ app.post('/api/rides', authMiddleware, async (req, res, next) => {
       returning *;
     `;
 
-    const [rides] = (
+    const [ride] = (
       await db.query(sql, [
         title,
         description,
-        distance,
-        avg_speed,
-        avg_power,
-        duration_seconds ?? null,
-        elevation_gain ?? null,
-        ride_type ?? null,
+        distanceValue,
+        avgSpeedValue,
+        Math.round(avgPowerValue),
+        durationValue === null ? null : Math.round(durationValue),
+        elevationValue === null ? null : Math.round(elevationValue),
+        ride_type || null,
         ride_date,
         req.user?.id,
       ])
     ).rows;
-    if (!rides) {
-      throw new ClientError(500, `User id ${req.user?.id} does not exists.`);
+    if (!ride) {
+      throw new ClientError(500, `User id ${req.user?.id} does not exist.`);
     }
 
-    // test
-    console.log('rides', rides)
-
     // send status and json
-    res.status(201).json(rides);
+    res.status(201).json(ride);
   } catch (error) {
     next(error);
   }
@@ -201,6 +223,7 @@ app.get('/api/rides', authMiddleware, async (req, res, next) => {
     const sql = `
       select * from rides
       where "user_id" = $1
+      order by "ride_date" desc, "created_at" desc, "id" desc
     `;
 
     const result = (await db.query(sql, [req.user?.id])).rows;
