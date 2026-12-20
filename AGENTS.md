@@ -15,6 +15,7 @@
 
 ## Auth & API conventions
 - JWT is stored in `localStorage` under `token` and sent as `Authorization: Bearer <token>`.
+- `src/lib/api.ts` (`apiFetch`) is the centralized client. On a 401 response it clears the stored token and redirects to `/sign-in`.
 - `authMiddleware` sets `req.user = { id, username }`. All `/api/rides` routes use it and scope DB queries by `user_id`; preserve that ownership check.
 - Handlers validate input and throw `ClientError(status, message)`, wrapping in try/catch and calling `next(error)`. `errorMiddleware` is registered after all routes.
 - `pg` returns `DECIMAL` columns (`distance`, `avg_speed`) as strings. Convert with `Number()` before arithmetic or charting.
@@ -23,7 +24,7 @@
 ## Commands & checks
 - `npm run lint` — oxlint (only React hooks rule and non-type-aware rules configured).
 - `npm run build` — `tsc -b && vite build`. `tsc -b` only covers `src/` and `vite.config.ts`; `server/` is not typechecked by the build.
-- No tests or test script exist.
+- `npm test` — `vitest run`; unit tests for date/week helpers live in `src/lib/*.test.ts`.
 - `npm start` is broken (`npm run open` is undefined); use `npm run dev` and `npm run server` separately.
 - TS configs enforce `erasableSyntaxOnly`, `verbatimModuleSyntax`, `allowImportingTsExtensions`, and unused checks. Server files run directly in Node: use `.ts` extensions on relative imports and avoid non-erasable TS syntax (enums, namespaces, parameter properties).
 - Tailwind v4 theme colors are defined in `src/index.css` under `@theme` (e.g. `bg-surface`, `text-lime`); prefer those tokens over arbitrary hex values.
