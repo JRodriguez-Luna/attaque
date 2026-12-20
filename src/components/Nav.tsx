@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, NavLink } from 'react-router';
 import { Menu, X } from 'lucide-react';
+import { Logo } from './Logo';
 
 const navs = ['Rides', 'Stats', 'Routes', 'Gear', 'Import'];
 
@@ -16,7 +17,7 @@ export const Nav = () => {
         onClick={() => setIsOpen((open) => !open)}
       >
         {isOpen ? (
-          <X className='text-white' />
+          <X className='text-white bg-active rounded' />
         ) : (
           <Menu className='text-white' />
         )}
@@ -30,16 +31,7 @@ export const Nav = () => {
           lg:flex lg:w-72 lg:border-r lg:border-border`}
       >
         {/* Logo */}
-        <div className='flex items-center px-6 py-7'>
-          <img
-            className='h-10 w-10'
-            src='/attaque-lime.png'
-            alt='attaque logo'
-          />
-          <span className='text-2xl font-bold text-white'>
-            ttaque
-          </span>
-        </div>
+        <Logo />
 
         {/* Container Section for Navigations */}
         <div className='flex flex-1 flex-col gap-1 px-3'>
@@ -68,16 +60,14 @@ export const Nav = () => {
 
           {/* Level & Name */}
           <div>
-            <p className='uppercase text-gray-100 text-xs'>Level 1</p>
+            <p className='uppercase text-muted text-xs'>Level 1</p>
             <p className='text-white text-lg'>Jesus R</p>
           </div>
         </div>
       </nav>
 
       {/* react-router children will appear here - Home, Rides, etc. */}
-      <div className='flex-1'>
-        <Outlet />
-      </div>
+      <Outlet />
     </div>
   );
 };

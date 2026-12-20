@@ -9,11 +9,14 @@
     "start": "npm run dev & npm run open",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "test": "vitest run",
+    "preview": "vite preview",
+    "db:reset": "psql postgresql://localhost:5432/ridelog -f server/database/schema.sql -f server/database/seed.sql"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "argon2": "^0.45.1",
+    "chart.js": "^4.5.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
@@ -32,7 +35,8 @@
     "@vitejs/plugin-react": "^6.0.3",
     "oxlint": "^1.71.0",
     "typescript": "~6.0.2",
-    "vite": "^8.1.1"
+    "vite": "^8.1.1",
+    "vitest": "^5.1.2"
   },
   "description": "This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.",
   "main": "index.js",
